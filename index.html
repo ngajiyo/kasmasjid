@@ -277,6 +277,7 @@
                 selectedItem: {}, editingData: {}, isAdmin: false, clickCount: 0, showToast: false,
                 activeTab: 'riwayat', chart: null,
                 selectedMonthLabel: '', categoryData: { masuk: {}, keluar: {} },
+                selectedMonthItems: [], // BARU: simpan transaksi mentah bulan terpilih (dipakai untuk PDF per-item pemasukan)
                 chartMonths: [],
                 chartOffset: 0, // PERUBAHAN: state baru untuk navigasi chart
                 monthNames: ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
@@ -441,6 +442,7 @@
                         const d = new Date(i.tanggal);
                         return d.getMonth() === month && d.getFullYear() === year;
                     });
+                    this.selectedMonthItems = filtered; // BARU: simpan item mentah bulan ini (untuk PDF per-item pemasukan)
                     const summary = { masuk: {}, keluar: {} };
                     filtered.forEach(item => {
                         const cat = item.kategori || 'Lainnya';
@@ -515,6 +517,15 @@
 
                 formatRupiah(v) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v || 0); },
 
+                // BARU: format tanggal dd-MMM-yy (mis. 05-Jan-26), khusus dipakai di rincian pemasukan PDF ringkasan bulanan
+                formatDateShort(dateStr) {
+                    const d = new Date(dateStr);
+                    const dd = String(d.getDate()).padStart(2, '0');
+                    const mmm = this.monthNames[d.getMonth()].substring(0, 3);
+                    const yy = String(d.getFullYear()).substring(2);
+                    return `${dd}-${mmm}-${yy}`;
+                },
+
                 async exportToPDF() {
                     if (this.combinedFilter === 'semua' || this.combinedFilter === 'bulan') return;
                     
@@ -574,13 +585,19 @@
                     doc.save(`Laporan_Infaq_${periodeLabel}.pdf`);
                 },
 
-                // BARU: export laporan ringkasan kategori (pemasukan & pengeluaran) untuk bulan yang sedang dipilih di tab Grafik Tren.
-                // jsPDF baru dimuat saat tombol ini benar-benar diklik (lazy load), jadi tidak menambah beban saat halaman pertama kali dibuka.
+                // PERUBAHAN: export ringkasan bulanan.
+                // Pemasukan sekarang ditulis PER ITEM (tiap transaksi, mis. Infaq Jumat Pahing, Infaq Jumat Legi, dst)
+                // lengkap dengan tanggal, lalu baris TOTAL PEMASUKAN di bawahnya.
+                // Pengeluaran tetap diringkas per kategori seperti semula. Style/warna tabel tidak diubah.
                 async exportCategorySummaryPDF() {
-                    const masukEntries = Object.entries(this.categoryData.masuk || {});
+                    // BARU: ambil transaksi Pemasukan bulan terpilih secara per-item (bukan hasil agregasi kategori)
+                    const pemasukanItems = (this.selectedMonthItems || [])
+                        .filter(i => i.jenis === 'Pemasukan')
+                        .sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
+
                     const keluarEntries = Object.entries(this.categoryData.keluar || {});
 
-                    if (masukEntries.length === 0 && keluarEntries.length === 0) {
+                    if (pemasukanItems.length === 0 && keluarEntries.length === 0) {
                         alert('Tidak ada data ringkasan untuk periode ini.');
                         return;
                     }
@@ -605,36 +622,44 @@
                     const tglCetak = new Date().toLocaleDateString('id-ID');
                     doc.text(`Periode: ${this.selectedMonthLabel}  |  Tanggal Cetak: ${tglCetak}`, 14, 29);
 
-                    const totalMasuk = masukEntries.reduce((acc, [, v]) => acc + Number(v), 0);
+                    // BARU: total pemasukan dihitung dari daftar item, bukan dari agregasi kategori
+                    const totalMasuk = pemasukanItems.reduce((acc, i) => acc + Number(i.jumlah), 0);
                     const totalKeluar = keluarEntries.reduce((acc, [, v]) => acc + Number(v), 0);
                     const saldoBulan = totalMasuk - totalKeluar;
 
                     let currentY = 37;
 
-                    // Tabel Ringkasan Pemasukan
+                    // Tabel Rincian Pemasukan (PER ITEM/TRANSAKSI)
                     doc.setFont("helvetica", "bold");
                     doc.setFontSize(11);
                     doc.setTextColor(5, 150, 105);
-                    doc.text("RINGKASAN PEMASUKAN", 14, currentY);
+                    doc.text("RINCIAN PEMASUKAN", 14, currentY);
 
                     doc.autoTable({
-                        head: [['KATEGORI', 'NOMINAL (IDR)']],
-                        body: masukEntries.length
-                            ? masukEntries.map(([cat, v]) => [cat, this.formatRupiah(v).replace('Rp', '').trim()])
-                            : [['Tidak ada data', '-']],
-                        foot: [['TOTAL PEMASUKAN', this.formatRupiah(totalMasuk).replace('Rp', '').trim()]],
+                        head: [['TANGGAL', 'KETERANGAN', 'NOMINAL (IDR)']],
+                        body: pemasukanItems.length
+                            ? pemasukanItems.map(i => [
+                                this.formatDateShort(i.tanggal),
+                                i.deskripsi,
+                                this.formatRupiah(i.jumlah).replace('Rp', '').trim()
+                              ])
+                            : [['-', 'Tidak ada data', '-']],
+                        foot: [[
+                            { content: 'TOTAL PEMASUKAN', colSpan: 2, styles: { halign: 'right' } },
+                            this.formatRupiah(totalMasuk).replace('Rp', '').trim()
+                        ]],
                         startY: currentY + 4,
                         theme: 'striped',
                         headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
                         footStyles: { fillColor: [209, 250, 229], textColor: [5, 150, 105], fontStyle: 'bold', halign: 'right' },
                         bodyStyles: { fontSize: 9, textColor: [51, 65, 85] },
-                        columnStyles: { 0: { halign: 'left' }, 1: { halign: 'right', cellWidth: 50 } },
+                        columnStyles: { 0: { halign: 'center', cellWidth: 28 }, 1: { halign: 'left' }, 2: { halign: 'right', cellWidth: 45 } },
                         alternateRowStyles: { fillColor: [248, 250, 252] }
                     });
 
                     currentY = doc.lastAutoTable.finalY + 12;
 
-                    // Tabel Ringkasan Pengeluaran
+                    // Tabel Ringkasan Pengeluaran (tetap per kategori, seperti semula)
                     doc.setFont("helvetica", "bold");
                     doc.setFontSize(11);
                     doc.setTextColor(225, 29, 72);
