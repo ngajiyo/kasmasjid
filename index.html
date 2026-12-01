@@ -22,6 +22,22 @@
         .notification-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 200; }
         .fullscreen-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; padding: 20px; }
         
+        /* Kartu saldo bergaya kartu bank (gradasi biru + garis diagonal) */
+        .bal-card { position: relative; overflow: hidden; border-radius: 1.5rem; padding: 1.25rem; color: #fff;
+            background: linear-gradient(135deg, #0b1b55 0%, #0a2a8f 45%, #081447 100%);
+            box-shadow: 0 12px 28px -8px rgba(10, 30, 120, 0.55); transition: background 0.5s ease; }
+        .bal-card::before { content: ''; position: absolute; top: 0; right: 0; width: 70%; height: 100%;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.55) 0%, rgba(34, 211, 238, 0) 38%);
+            clip-path: polygon(30% 0, 100% 0, 100% 55%); pointer-events: none; }
+        .bal-card::after { content: ''; position: absolute; top: 0; right: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 60%);
+            clip-path: polygon(45% 0, 100% 0, 100% 70%); pointer-events: none; }
+        .bal-card.admin { background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #020617 100%); box-shadow: 0 12px 28px -8px rgba(2, 6, 23, 0.6); }
+        .bal-card > * { position: relative; z-index: 1; }
+        .bal-pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9999px; padding: 4px 10px; font-size: 10px; font-weight: 700; }
+        .bal-badge { display: inline-flex; align-items: center; gap: 2px; border-radius: 6px; padding: 2px 6px; font-size: 9px; font-weight: 800; }
+
         .month-selector-grid { display: flex; justify-content: space-around; margin-top: -5px; padding-bottom: 5px; }
         .month-btn { flex: 1; text-align: center; padding: 10px 0; font-size: 9px; font-weight: 900; color: #64748b; text-transform: uppercase; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
         .month-btn:active { transform: scale(0.9); }
@@ -51,25 +67,70 @@
         </header>
 
         <div class="sticky-summary">
-            <div :class="isAdmin ? 'bg-slate-900' : 'bg-emerald-700'" class="rounded-[2.5rem] p-6 shadow-xl text-white relative border border-white/10 transition-colors duration-500">
-                <div class="text-center card-interactive" @click="handleSecretClick()">
-                    <p class="text-[10px] opacity-70 uppercase font-black tracking-widest mb-1">Total Saldo Infaq</p>
-                    <h2 class="text-4xl font-[900] tracking-tight mb-4" x-text="formatRupiah(totals.saldo)"></h2>
-                    <div class="grid grid-cols-2 gap-4 mt-2 pt-4 border-t border-white/10">
+            <div :class="isAdmin ? 'admin' : ''" class="bal-card">
+                <div class="card-interactive" @click="handleSecretClick()">
+                    <div class="flex items-center justify-between mb-5">
+                        <span class="bal-pill">
+                            <span x-text="isAdmin ? '🔓 Mode Ubah' : 'Kas Masjid'"></span>
+                        </span>
+                    </div>
+
+                    <p class="text-[11px] opacity-80 font-semibold mb-1">Total Saldo Infaq</p>
+                    <div class="flex items-center gap-3 mb-5">
+                        <h2 class="text-[2rem] leading-none font-semibold tracking-tight"
+                            x-text="hideBalance ? 'Rp ••••••••' : formatRupiah(totals.saldo)"></h2>
+                        <button @click.stop="hideBalance = !hideBalance" class="opacity-70 active:scale-90 transition-transform" aria-label="Tampilkan/sembunyikan saldo">
+                            <svg x-show="!hideBalance" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            <svg x-show="hideBalance" x-cloak class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 pt-4 border-t border-white/15">
                         <div>
-                            <p class="text-[9px] opacity-60 uppercase font-black mb-1">Total Masuk</p>
-                            <p class="text-sm font-bold" x-text="formatRupiah(totals.totalMasuk)"></p>
+                            <p class="text-[10px] opacity-70 font-medium mb-1">Total Masuk</p>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="text-[13px] font-bold" x-text="hideBalance ? 'Rp ••••' : formatRupiah(periodTotals().masuk)"></p>
+                                <span x-show="combinedFilter !== 'semua'" class="bal-badge bg-emerald-400/20 text-emerald-300">
+                                    <svg class="h-2.5 w-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M7 17L17 7M9 7h8v8"/></svg>
+                                    <span x-text="monthChange('Pemasukan')"></span>
+                                </span>
+                            </div>
                         </div>
                         <div>
-                            <p class="text-[9px] opacity-60 uppercase font-black mb-1">Total Keluar</p>
-                            <p class="text-sm font-bold" x-text="formatRupiah(totals.totalKeluar)"></p>
+                            <p class="text-[10px] opacity-70 font-medium mb-1">Total Keluar</p>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="text-[13px] font-bold" x-text="hideBalance ? 'Rp ••••' : formatRupiah(periodTotals().keluar)"></p>
+                                <span x-show="combinedFilter !== 'semua'" class="bal-badge bg-rose-400/20 text-rose-300">
+                                    <svg class="h-2.5 w-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M7 7l10 10M17 9v8H9"/></svg>
+                                    <span x-text="monthChange('Pengeluaran')"></span>
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="mt-8 flex bg-slate-200/50 p-1 rounded-2xl">
+        <div class="mt-5 px-1">
+            <div class="flex items-center justify-between mb-2">
+                <p class="text-[13px] font-bold text-slate-800">Pengeluaran dari Pemasukan</p>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider" x-text="periodLabel()"></p>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-700 ease-out"
+                     :class="spentPercent() > 100 ? 'bg-rose-500' : 'bg-indigo-600'"
+                     :style="`width: ${Math.min(spentPercent(), 100)}%`"></div>
+            </div>
+            <div class="flex items-center justify-between mt-2">
+                <p class="text-[11px] text-slate-500">
+                    Terpakai <span class="font-bold text-slate-800" x-text="formatRupiah(periodTotals().keluar)"></span>
+                    / <span x-text="formatRupiah(periodTotals().masuk)"></span>
+                </p>
+                <p class="text-[11px] font-bold" :class="spentPercent() > 100 ? 'text-rose-500' : 'text-indigo-600'" x-text="Math.round(spentPercent()) + '%'"></p>
+            </div>
+        </div>
+
+        <div class="mt-6 flex bg-slate-200/50 p-1 rounded-2xl">
             <button @click="activeTab = 'riwayat'" :class="activeTab === 'riwayat' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'" class="flex-1 py-3 text-[10px] font-black uppercase rounded-xl transition-all">Riwayat</button>
             <button @click="activeTab = 'grafik'; $nextTick(() => renderChart())" :class="activeTab === 'grafik' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'" class="flex-1 py-3 text-[10px] font-black uppercase rounded-xl transition-all">Grafik Tren</button>
         </div>
@@ -282,6 +343,7 @@
                 chartOffset: 0, // PERUBAHAN: state baru untuk navigasi chart
                 monthNames: ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
                 isUploading: false,
+                hideBalance: false,
                 pdfLoading: false, 
                 pdfSummaryLoading: false, // BARU: loading state khusus tombol export ringkasan bulanan
                 jsPdfLoaded: false, 
@@ -292,6 +354,66 @@
                     this.updateCategoryDetail(now.getMonth(), now.getFullYear());
                 },
                 
+                // Total pemasukan & pengeluaran bulan berjalan (untuk kartu saldo)
+                thisMonthTotals() {
+                    const now = new Date();
+                    let masuk = 0, keluar = 0;
+                    this.allData.forEach(i => {
+                        const d = new Date(i.tanggal);
+                        if (d.getMonth() !== now.getMonth() || d.getFullYear() !== now.getFullYear()) return;
+                        const j = Number(i.jumlah) || 0;
+                        if (i.jenis === 'Pemasukan') masuk += j;
+                        else if (i.jenis === 'Pengeluaran') keluar += j;
+                    });
+                    return { masuk, keluar };
+                },
+
+                // Total pemasukan & pengeluaran sesuai periode yang dipilih di filter (bukan seluruh transaksi)
+                periodTotals() {
+                    let masuk = 0, keluar = 0;
+                    this.filteredTransactions.forEach(i => {
+                        const j = Number(i.jumlah) || 0;
+                        if (i.jenis === 'Pemasukan') masuk += j;
+                        else if (i.jenis === 'Pengeluaran') keluar += j;
+                    });
+                    return { masuk, keluar };
+                },
+
+                periodLabel() {
+                    if (this.combinedFilter === 'semua') return 'Semua Riwayat';
+                    if (this.combinedFilter === 'bulan') {
+                        const now = new Date();
+                        return `${this.monthNames[now.getMonth()]} ${now.getFullYear()}`;
+                    }
+                    const opt = this.archiveOptions.find(o => o.id === this.combinedFilter);
+                    return opt ? opt.label : '';
+                },
+
+                // Persentase pengeluaran terhadap pemasukan pada periode terpilih (100% = pemasukan periode itu)
+                spentPercent() {
+                    const { masuk, keluar } = this.periodTotals();
+                    if (masuk <= 0) return keluar > 0 ? 100 : 0;
+                    return (keluar / masuk) * 100;
+                },
+
+                // Perubahan bulan ini dibanding bulan lalu (untuk badge di kartu)
+                monthChange(jenis) {
+                    // Basis = bulan yang dipilih di filter (bulan ini jika "Bulan Ini")
+                    let now = new Date();
+                    if (this.combinedFilter !== 'semua' && this.combinedFilter !== 'bulan') {
+                        const [m, y] = this.combinedFilter.split('-');
+                        now = new Date(Number(y), Number(m), 1);
+                    }
+                    const sum = (m, y) => this.allData
+                        .filter(i => { const d = new Date(i.tanggal); return i.jenis === jenis && d.getMonth() === m && d.getFullYear() === y; })
+                        .reduce((a, c) => a + Number(c.jumlah), 0);
+                    const cur = sum(now.getMonth(), now.getFullYear());
+                    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                    const old = sum(prev.getMonth(), prev.getFullYear());
+                    if (!old) return cur ? 'Baru' : '0%';
+                    return Math.abs((cur - old) / old * 100).toFixed(1).replace('.0', '') + '%';
+                },
+
                 handleSecretClick() {
                     this.clickCount++;
                     if (this.clickCount >= 4) {
